@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>华为云智能家居控制系统</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container { max-width: 1400px; margin: 0 auto; }
+        .header { text-align: center; margin-bottom: 30px; }
+        .header h1 { color: white; font-size: 2.5rem; margin-bottom: 10px; text-shadow: 2px 2px 4px rgba(0,0,0,0.2); }
+        .header p { color: rgba(255,255,255,0.9); font-size: 1rem; }
+        .config-panel { background: white; border-radius: 15px; padding: 20px; margin-bottom: 30px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); }
+        .config-panel h3 { margin-bottom: 15px; color: #333; }
+        .config-row { display: flex; gap: 15px; flex-wrap: wrap; margin-bottom: 15px; }
+        .config-input { flex: 1; padding: 10px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; }
+        .config-btn { padding: 10px 20px; background: #667eea; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; }
+        .config-btn:hover { background: #5a67d8; }
+        .status-badge { display: inline-block; padding: 5px 12px; border-radius: 20px; font-size: 12px; font-weight: bold; }
+        .online { background: #4CAF50; color: white; }
+        .offline { background: #9e9e9e; color: white; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(350px, 1fr)); gap: 25px; margin-bottom: 30px; }
+        .card { background: white; border-radius: 20px; padding: 25px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); transition: transform 0.3s; }
+        .card:hover { transform: translateY(-5px); }
+        .card-title { font-size: 1.3rem; color: #333; margin-bottom: 20px; padding-bottom: 10px; border-bottom: 3px solid #667eea; display: flex; align-items: center; gap: 10px; }
+        .sensor-value { font-size: 2.5rem; font-weight: bold; color: #667eea; margin: 15px 0; }
+        .sensor-unit { font-size: 1rem; color: #999; }
+        .info-row { display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #eee; }
+        .info-label { color: #666; font-weight: 500; }
+        .btn-group { display: flex; gap: 15px; margin-top: 15px; flex-wrap: wrap; }
+        .btn { flex: 1; padding: 12px 20px; border: none; border-radius: 10px; cursor: pointer; font-size: 14px; font-weight: bold; transition: all 0.3s; }
+        .btn-primary { background: linear-gradient(135deg, #667eea, #764ba2); color: white; }
+        .btn-danger { background: #f44336; color: white; }
+        .btn-success { background: #4CAF50; color: white; }
+        .btn-warning { background: #ff9800; color: white; }
+        .btn:hover { transform: scale(1.05); opacity: 0.9; }
+        .update-time { text-align: center; color: white; margin-top: 20px; font-size: 12px; opacity: 0.8; }
+        @media (max-width: 768px) { .grid { grid-template-columns: 1fr; } .sensor-value { font-size: 2rem; } }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🏠 华为云智能家居控制系统</h1>
+            <p>基于华为云IoT平台 | 实时监控与远程控制</p>
+        </div>
+
+        <div class="config-panel">
+            <h3>🔧 华为云连接配置</h3>
+            <div class="config-row">
+                <input type="text" id="accessKey" class="config-input" placeholder="Access Key (AK)" value="">
+                <input type="password" id="secretKey" class="config-input" placeholder="Secret Key (SK)" value="">
+            </div>
+            <div class="config-row">
+                <input type="text" id="projectId" class="config-input" placeholder="项目ID (Project ID)" value="">
+                <input type="text" id="deviceId" class="config-input" placeholder="设备ID (Device ID)" value="69a7daf87f2e6c302f59bf16_device001">
+            </div>
+            <div class="config-row">
+                <select id="region" class="config-input">
+                    <option value="cn-north-4">华北-北京四 (cn-north-4)</option>
+                    <option value="cn-east-3">华东-上海一 (cn-east-3)</option>
+                    <option value="cn-south-1">华南-广州 (cn-south-1)</option>
+                </select>
+                <button class="config-btn" onclick="saveConfig()">保存配置</button>
+                <button class="config-btn" onclick="testConnection()">测试连接</button>
+            </div>
+            <div id="connectionStatus" style="margin-top: 10px; font-size: 14px;"></div>
+        </div>
+
+        <div class="grid">
+            <div class="card">
+                <div class="card-title"><span>🌡️</span> 环境监测</div>
+                <div class="sensor-value"><span id="temperature">--</span><span class="sensor-unit">℃</span></div>
+                <div id="tempAdvice" class="info-label" style="margin-top: -10px; margin-bottom: 15px;"></div>
+                <div class="sensor-value" style="font-size: 1.8rem;">🌱 土壤湿度: <span id="soil">--</span></div>
+                <div class="info-row"><span class="info-label">👤 人体感应</span><span id="pirStatus" class="status-badge offline">未检测</span></div>
+                <div class="info-row"><span class="info-label">🚨 报警开关</span><span id="alarmStatus" class="status-badge online">已启用</span></div>
+            </div>
+
+            <div class="card">
+                <div class="card-title"><span>🔌</span> 设备状态</div>
+                <div class="info-row"><span class="info-label">❄️ 空调</span><span id="acStatus" class="status-badge offline">关闭</span></div>
+                <div class="info-row"><span class="info-label">💧 浇水泵</span><span id="pumpStatus" class="status-badge offline">关闭</span></div>
+                <div class="info-row"><span class="info-label">💡 LED灯</span><span id="ledStatus" class="status-badge offline">关闭</span></div>
+                <div class="info-row"><span class="info-label">🔊 蜂鸣器</span><span id="buzzerStatus" class="status-badge offline">关闭</span></div>
+                <div class="info-row"><span class="info-label">📡 设备状态</span><span id="deviceStatus" class="status-badge offline">离线</span></div>
+            </div>
+
+            <div class="card">
+                <div class="card-title"><span>🎮</span> 远程控制</div>
+                <div class="btn-group"><button class="btn btn-primary" onclick="sendCommand('led', 1)">💡 LED开</button><button class="btn btn-danger" onclick="sendCommand('led', 0)">💡 LED关</button></div>
+                <div class="btn-group"><button class="btn btn-primary" onclick="sendCommand('buzzer', 1)">🔊 蜂鸣器开</button><button class="btn btn-danger" onclick="sendCommand('buzzer', 0)">🔊 蜂鸣器关</button></div>
+                <div class="btn-group"><button class="btn btn-primary" onclick="sendCommand('ac', 1)">❄️ 空调开</button><button class="btn btn-danger" onclick="sendCommand('ac', 0)">❄️ 空调关</button></div>
+                <div class="btn-group"><button class="btn btn-primary" onclick="sendCommand('pump', 1)">💧 浇水开</button><button class="btn btn-danger" onclick="sendCommand('pump', 0)">💧 浇水关</button></div>
+                <div class="btn-group"><button class="btn btn-success" onclick="sendCommand('remoteAlarm', 1)">🚨 报警开</button><button class="btn btn-warning" onclick="sendCommand('remoteAlarm', 0)">🚨 报警关</button></div>
+            </div>
+        </div>
+
+        <div class="update-time">🔄 最后更新: <span id="updateTime">--:--:--</span> <span style="margin-left: 20px;">⏱️ 自动刷新: 3秒</span></div>
+    </div>
+
+    <script>
+        let config = { accessKey: '', secretKey: '', projectId: '', deviceId: '69a7daf87f2e6c302f59bf16_device001', region: 'cn-north-4' };
+        let deviceData = { temperature: 0, soil: 0, pir: 0, ac: 0, pump: 0, led: 0, buzzer: 0, remoteAlarm: 1 };
+
+        function loadConfig() {
+            const saved = localStorage.getItem('huawei_iot_config');
+            if (saved) {
+                config = JSON.parse(saved);
+                document.getElementById('accessKey').value = config.accessKey;
+                document.getElementById('secretKey').value = config.secretKey;
+                document.getElementById('projectId').value = config.projectId;
+                document.getElementById('deviceId').value = config.deviceId;
+                document.getElementById('region').value = config.region;
+            }
+        }
+
+        function saveConfig() {
+            config.accessKey = document.getElementById('accessKey').value;
+            config.secretKey = document.getElementById('secretKey').value;
+            config.projectId = document.getElementById('projectId').value;
+            config.deviceId = document.getElementById('deviceId').value;
+            config.region = document.getElementById('region').value;
+            localStorage.setItem('huawei_iot_config', JSON.stringify(config));
+            alert('配置已保存！');
+            fetchDeviceData();
+        }
+
+        async function getToken() {
+            if (!config.accessKey || !config.secretKey || !config.projectId) return null;
+            const url = `https://iam.${config.region}.myhuaweicloud.com/v3/auth/tokens`;
+            const body = JSON.stringify({
+                auth: {
+                    identity: { methods: ["password"], password: { user: { name: config.accessKey, password: config.secretKey, domain: { name: config.accessKey } } } },
+                    scope: { project: { id: config.projectId } }
+                }
+            });
+            try {
+                const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body });
+                if (response.status === 201) return response.headers.get('X-Subject-Token');
+            } catch (error) { console.error(error); }
+            return null;
+        }
+
+        async function fetchDeviceData() {
+            if (!config.accessKey || !config.secretKey || !config.projectId) return;
+            const token = await getToken();
+            if (!token) return;
+            const url = `https://iotda.${config.region}.myhuaweicloud.com/v5/iot/${config.projectId}/devices/${config.deviceId}/shadow`;
+            try {
+                const response = await fetch(url, { method: 'GET', headers: { 'X-Auth-Token': token } });
+                if (response.ok) {
+                    const data = await response.json();
+                    if (data.shadow && data.shadow[0] && data.shadow[0].reported) {
+                        const props = data.shadow[0].reported.properties;
+                        deviceData = { ...deviceData, ...props };
+                    }
+                    updateUI();
+                    document.getElementById('connectionStatus').innerHTML = '✅ 已连接华为云';
+                    document.getElementById('connectionStatus').style.color = '#4CAF50';
+                }
+            } catch (error) { console.error(error); }
+        }
+
+        async function sendCommand(command, value) {
+            const token = await getToken();
+            if (!token) { alert('请先配置华为云连接信息'); return; }
+            const commandMap = { 'led': 'LED_CONTROL', 'buzzer': 'BUZZER_CONTROL', 'ac': 'AC_CONTROL', 'pump': 'PUMP_CONTROL', 'remoteAlarm': 'REMOTE_ALARM' };
+            const url = `https://iotda.${config.region}.myhuaweicloud.com/v5/iot/${config.projectId}/devices/${config.deviceId}/commands`;
+            const body = JSON.stringify({ service_id: 'device', command_name: commandMap[command], paras: { value: value } });
+            try {
+                const response = await fetch(url, { method: 'POST', headers: { 'X-Auth-Token': token, 'Content-Type': 'application/json' }, body: body });
+                if (response.ok) {
+                    deviceData[command] = value;
+                    updateUI();
+                    setTimeout(() => fetchDeviceData(), 500);
+                } else { alert('命令发送失败'); }
+            } catch (error) { alert('网络错误'); }
+        }
+
+        async function testConnection() {
+            const statusDiv = document.getElementById('connectionStatus');
+            statusDiv.innerHTML = '🔄 正在测试...';
+            const token = await getToken();
+            if (token) {
+                statusDiv.innerHTML = '✅ 连接成功！';
+                statusDiv.style.color = '#4CAF50';
+                fetchDeviceData();
+            } else {
+                statusDiv.innerHTML = '❌ 连接失败，请检查AK/SK';
+                statusDiv.style.color = '#f44336';
+            }
+        }
+
+        function updateUI() {
+            document.getElementById('temperature').innerHTML = deviceData.temperature.toFixed(1);
+            document.getElementById('soil').innerHTML = deviceData.soil;
+            const tempAdvice = document.getElementById('tempAdvice');
+            if (deviceData.temperature > 30) { tempAdvice.innerHTML = '⚠️ 温度过高'; tempAdvice.style.color = '#ff9800'; }
+            else if (deviceData.temperature < 18) { tempAdvice.innerHTML = '❄️ 温度偏低'; tempAdvice.style.color = '#2196F3'; }
+            else { tempAdvice.innerHTML = '✅ 温度适宜'; tempAdvice.style.color = '#4CAF50'; }
+            
+            const pirElem = document.getElementById('pirStatus');
+            if (deviceData.pir === 1) { pirElem.innerHTML = '⚠️ 检测到人'; pirElem.className = 'status-badge online'; pirElem.style.background = '#ff9800'; }
+            else { pirElem.innerHTML = '✅ 无人'; pirElem.className = 'status-badge offline'; }
+            
+            const alarmElem = document.getElementById('alarmStatus');
+            if (deviceData.remoteAlarm === 1) { alarmElem.innerHTML = '🟢 已启用'; alarmElem.className = 'status-badge online'; }
+            else { alarmElem.innerHTML = '🔴 已禁用'; alarmElem.className = 'status-badge offline'; }
+            
+            const updateBadge = (id, state) => {
+                const elem = document.getElementById(id);
+                if (state === 1) { elem.innerHTML = '🟢 开启'; elem.className = 'status-badge online'; }
+                else { elem.innerHTML = '⚫ 关闭'; elem.className = 'status-badge offline'; }
+            };
+            updateBadge('acStatus', deviceData.ac);
+            updateBadge('pumpStatus', deviceData.pump);
+            updateBadge('ledStatus', deviceData.led);
+            updateBadge('buzzerStatus', deviceData.buzzer);
+            document.getElementById('updateTime').innerHTML = new Date().toLocaleTimeString();
+        }
+
+        loadConfig();
+        setInterval(fetchDeviceData, 3000);
+        fetchDeviceData();
+    </script>
+</body>
+</html>
